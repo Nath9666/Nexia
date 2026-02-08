@@ -1,0 +1,127 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USER
+// ============================================
+model User {
+  id          String   @id @default(uuid())
+  firebaseUid String   @unique @map("firebase_uid")
+  username    String   @unique
+  email       String   @unique
+  avatarUrl   String?  @map("avatar_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  userMedia UserMedia[]
+
+  @@map("users")
+}
+
+// ============================================
+// MEDIA
+// ============================================
+enum MediaType {
+  book
+  anime
+  manga
+  manwha
+  movie
+  serie
+  game
+}
+
+enum SourceApi {
+  tmdb
+  rawg
+  jikan
+  google_books
+  manual
+}
+
+model Media {
+  id          String    @id @default(uuid())
+  externalId  String    @map("external_id")
+  title       String
+  type        MediaType
+  imageUrl    String?   @map("image_url")
+  description String?   @db.Text
+  releaseDate DateTime? @map("release_date")
+  sourceApi   SourceApi @map("source_api")
+  metadata    Json?     // Additional API-specific data
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  mediaTags MediaTag[]
+  userMedia UserMedia[]
+
+  @@unique([externalId, sourceApi])
+  @@map("media")
+}
+
+// ============================================
+// TAGS
+// ============================================
+model Tag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  category  String?  // genre, theme, mood, etc.
+  createdAt DateTime @default(now()) @map("created_at")
+
+  mediaTags MediaTag[]
+
+  @@map("tags")
+}
+
+model MediaTag {
+  id      String @id @default(uuid())
+  mediaId String @map("media_id")
+  tagId   String @map("tag_id")
+
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaId, tagId])
+  @@map("media_tags")
+}
+
+// ============================================
+// USER MEDIA TRACKING
+// ============================================
+enum TrackingStatus {
+  planned
+  ongoing
+  completed
+  dropped
+}
+
+model UserMedia {
+  id         String         @id @default(uuid())
+  userId     String         @map("user_id")
+  mediaId    String         @map("media_id")
+  status     TrackingStatus @default(planned)
+  timeSpent  Int            @default(0) @map("time_spent") // in minutes
+  progress   Float          @default(0) // percentage or episode/chapter number
+  rating     Float?         // 0-10 scale
+  notes      String?        @db.Text
+  isFavorite Boolean        @default(false) @map("is_favorite")
+  startedAt  DateTime?      @map("started_at")
+  finishedAt DateTime?      @map("finished_at")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, mediaId])
+  @@map("user_media")
+}
